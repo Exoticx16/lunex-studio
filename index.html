@@ -95,6 +95,15 @@ input[type=color]{padding:2px;height:38px}textarea{resize:vertical;min-height:70
 .modal{position:fixed;inset:0;z-index:300;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal .box{background:var(--p1);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(380px,100%);display:flex;flex-direction:column;gap:14px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--p3);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:400;transition:opacity .4s;max-width:90vw;text-align:center}
+.folders{display:flex;flex-direction:column;gap:4px}
+.fb{justify-content:flex-start;background:transparent;padding:8px 10px;min-height:38px}
+.fb span{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb em{font-style:normal;color:var(--muted);font-size:.8rem}
+.libi{display:flex;flex-direction:column;gap:4px;min-width:0;cursor:pointer}
+.libi span{font-size:.75rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.box input[type=text]{width:100%;background:var(--p2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:16px}
+.sub{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:6px}
+#hist{width:100%;height:70px;background:var(--p2);border-radius:10px;margin:10px 0 4px;display:block}
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 72px auto minmax(0,36dvh);grid-template-areas:"toolbar" "stage" "strip" "rail" "panel"}
   .brand{display:none}.lp,.rp{grid-area:panel;display:none;border:0;border-top:1px solid var(--line)}
@@ -163,6 +172,7 @@ input[type=color]{padding:2px;height:38px}textarea{resize:vertical;min-height:70
     <button data-r="adjust"><svg class="ic"><use href="#i-sliders"/></svg>Adjust</button>
     <button data-r="transform"><svg class="ic"><use href="#i-crop"/></svg>Transform</button>
     <button data-r="mask"><svg class="ic"><use href="#i-mask"/></svg>Mask</button>
+    <button data-r="draw"><svg class="ic"><use href="#i-brush"/></svg>Draw</button>
     <button data-r="text"><svg class="ic"><use href="#i-text"/></svg>Text Art</button>
     <button data-r="effects"><svg class="ic"><use href="#i-spark"/></svg>Effects</button>
   </nav>
@@ -171,18 +181,34 @@ input[type=color]{padding:2px;height:38px}textarea{resize:vertical;min-height:70
     <div data-lp="home" hidden class="lpane">
       <h2>Welcome to Lunex Studio</h2>
       <p class="small" style="margin:8px 0 14px">Add photos, pick a preset, fine-tune the light and colour, remove backgrounds, or turn a photo into text. Everything runs in your browser. Nothing is uploaded.</p>
-      <div class="btns"><button class="primary" data-add>Add photos</button><button data-paste>Paste image</button></div>
+      <div class="btns"><button class="primary" data-add>Add photos</button></div>
     </div>
-    <div data-lp="library" hidden class="lpane">
+    <div data-lp="library" hidden class="lpane" style="display:flex;flex-direction:column;gap:12px">
       <h2>Library</h2>
-      <div class="btns" style="margin:10px 0"><button class="primary" data-add>Add photos</button><button data-paste>Paste</button></div>
-      <div class="grid2" id="libGrid"></div>
+      <div class="btns"><button class="primary" data-add>Add photos</button></div>
+      <div class="sub">Folders</div>
+      <div class="folders" id="folders"></div>
+      <div class="btns"><button id="newFolder">New folder</button><button id="renFolder">Rename</button><button id="delFolder">Delete</button></div>
+      <button id="saveCur">Save current edit to this folder</button>
+      <div class="grid2" id="libItems"></div>
+      <div class="small">Saved on this device only, in this browser. Clearing site data removes it. Drag a photo onto a folder to move it.</div>
     </div>
     <div data-lp="presets" class="lpane">
       <h2 style="margin-bottom:12px">Presets</h2>
       <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="psearch" placeholder="Search presets…" aria-label="Search presets"></div>
       <div class="cats" id="cats" style="margin:12px 0"></div>
       <div class="presets" id="presets"></div>
+    </div>
+    <div data-lp="adjust" hidden class="lpane" style="display:flex;flex-direction:column;gap:12px">
+      <h2>Adjust</h2>
+      <div class="small">Quick fixes. Fine-tune with the sliders on the right.</div>
+      <button class="primary" id="qAuto">Auto enhance</button>
+      <div class="btns" id="quick"><button data-q="b+">Brighter</button><button data-q="b-">Darker</button><button data-q="c+">More contrast</button><button data-q="c-">Less contrast</button><button data-q="w">Warmer</button><button data-q="k">Cooler</button><button data-q="s+">More colour</button><button data-q="s-">Less colour</button></div>
+    </div>
+    <div data-lp="effects" hidden class="lpane">
+      <h2 style="margin-bottom:6px">Effects</h2>
+      <div class="small" style="margin-bottom:12px">Tap to add an effect, then set its strength with the sliders on the right.</div>
+      <div class="presets" id="fxGrid"></div>
     </div>
     <div data-lp="transform" hidden class="lpane" style="display:flex;flex-direction:column;gap:12px">
       <h2>Transform</h2>
@@ -192,17 +218,52 @@ input[type=color]{padding:2px;height:38px}textarea{resize:vertical;min-height:70
       <button class="primary" id="cropGo">Apply crop</button>
       <div class="small" style="margin-top:6px">Rotate &amp; flip</div>
       <div class="btns"><button id="rotL">Rotate left</button><button id="rotR">Rotate right</button><button id="flipH">Flip ↔</button><button id="flipV">Flip ↕</button></div>
+      <div class="small" style="margin-top:6px">Straighten</div>
+      <div><div class="row"><span>Angle</span><output id="strO">0</output></div><input type="range" id="str" min="-15" max="15" step="0.5" value="0"></div>
+      <button id="strGo">Apply straighten</button>
+      <div class="small" style="margin-top:6px">Shrink the photo (smaller files)</div>
+      <div class="btns"><button data-rs="0.75">75%</button><button data-rs="0.5">50%</button><button data-rs="0.25">25%</button></div>
     </div>
     <div data-lp="mask" hidden class="lpane" style="display:flex;flex-direction:column;gap:12px">
       <h2>Mask &amp; background</h2>
-      <div class="btns" id="bgTools"><button data-b="wand" class="on">Tap to remove</button><button data-b="erase">Erase</button><button data-b="restore">Restore</button></div>
-      <div class="small" id="bgMsg">Tap the background on the photo. Raise tolerance if some is left behind.</div>
-      <div><div class="row"><span>Tolerance</span><output id="tolO">30</output></div><input type="range" id="tol" min="2" max="90" value="30"></div>
-      <div class="btns"><button class="primary" id="autoBg">Auto remove from edges</button><button id="every">Remove everywhere: off</button></div>
+      <button class="primary" id="aiCut"><svg class="ic"><use href="#i-spark"/></svg>AI cutout</button>
+      <select id="aiQ" aria-label="AI quality"><option value="isnet_quint8">Fast (smaller download)</option><option value="isnet_fp16">Best quality (larger download)</option></select>
+      <div class="small" id="aiMsg">Finds the subject automatically. Needs internet. The first run downloads an AI model (about 40 to 80 MB) and keeps it for next time.</div>
+      <div class="sub">Smart select (works offline)</div>
+      <div class="small">Paint green over what to keep and red over what to remove, then cut out. Add more strokes to fix mistakes and cut out again.</div>
+      <div class="btns"><button data-b="mkeep">Mark keep</button><button data-b="mrem">Mark remove</button></div>
+      <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="edgeBg" checked style="width:auto"> Treat the photo edges as background</label>
+      <div class="btns"><button class="primary" id="smartCut">Cut out selection</button><button id="clearMarks">Clear marks</button></div>
+      <div class="sub">Fix-up tools</div>
+      <div class="btns"><button data-b="restore">Keep brush</button><button data-b="erase">Remove brush</button><button data-b="only">Tap: keep only this</button><button data-b="region">Tap: remove this part</button><button data-b="wand">Colour pick</button></div>
+      <div class="small" id="bgMsg">Colour pick: tap the background to remove that colour. Raise tolerance if some is left.</div>
       <div><div class="row"><span>Brush size</span><output id="bsO">40</output></div><input type="range" id="bs" min="4" max="200" value="40"></div>
-      <div class="small">Background fill</div>
-      <div class="btns"><button data-f="">Transparent</button><button data-f="#ffffff">White</button><button data-f="#000000">Black</button></div>
+      <div><div class="row"><span>Brush softness</span><output id="bsfO">0</output></div><input type="range" id="bsoft" min="0" max="100" value="0"></div>
+      <div><div class="row"><span>Colour tolerance</span><output id="tolO">30</output></div><input type="range" id="tol" min="2" max="90" value="30"></div>
+      <div class="btns"><button id="autoBg">Auto remove from edges</button><button id="every">Remove everywhere: off</button></div>
+      <div class="sub">Refine edges</div>
+      <div><div class="row"><span>Feather</span><output id="rfFO">0</output></div><input type="range" id="rfF" min="0" max="8" value="0"></div>
+      <div><div class="row"><span>Shift edge (minus shrinks, plus grows)</span><output id="rfSO">0</output></div><input type="range" id="rfS" min="-6" max="6" value="0"></div>
+      <button id="rfGo">Apply edge refine</button>
+      <div class="sub">Background</div>
+      <div class="btns"><button data-f="">Transparent</button><button data-f="#ffffff">White</button><button data-f="#000000">Black</button><button data-f="blur">Blur</button></div>
       <input type="color" id="bgc" value="#6b5cff" aria-label="Custom background colour">
+      <div class="sub">Save the removed background</div>
+      <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="autoBgSave" checked style="width:auto"> Save the background as its own image whenever I cut out</label>
+      <select id="bgPlate" aria-label="Background image type"><option value="fill">Fill the gap smoothly (JPG)</option><option value="hole">Leave the gap transparent (PNG)</option></select>
+      <button id="saveBgNow">Save background to the Backgrounds folder</button>
+    </div>
+    <div data-lp="draw" hidden class="lpane" style="display:flex;flex-direction:column;gap:12px">
+      <h2>Draw &amp; text</h2>
+      <div class="btns" id="dmode"><button data-d="paint" class="on">Paint</button><button data-d="text">Add text</button></div>
+      <input type="color" id="dcol" value="#ffffff" aria-label="Colour">
+      <div class="d-paint"><div class="row"><span>Brush size</span><output id="dszO">12</output></div><input type="range" id="dsz" min="2" max="120" value="12"></div>
+      <div class="d-text" hidden style="display:flex;flex-direction:column;gap:10px">
+        <textarea id="dtxt" placeholder="Your text" style="min-height:56px">Hello</textarea>
+        <select id="dfont" aria-label="Font"><option value="700 {s}px system-ui, sans-serif">Sans</option><option value="700 {s}px Georgia, serif">Serif</option><option value="700 {s}px 'Courier New', monospace">Mono</option><option value="italic 700 {s}px 'Brush Script MT', cursive">Script</option><option value="900 {s}px Impact, 'Arial Black', sans-serif">Bold</option></select>
+        <div><div class="row"><span>Text size</span><output id="dtsO">8</output></div><input type="range" id="dts" min="2" max="30" value="8"></div>
+        <div class="small">Tap on the photo to place the text. Undo removes it.</div>
+      </div>
     </div>
     <div data-lp="text" hidden class="lpane" style="display:flex;flex-direction:column;gap:12px">
       <h2>Text Art</h2>
@@ -216,7 +277,7 @@ input[type=color]{padding:2px;height:38px}textarea{resize:vertical;min-height:70
 
   <section class="stage" id="stage">
     <div class="world" id="world" hidden><canvas id="cv"></canvas><canvas id="ov"></canvas></div>
-    <div class="empty" id="empty"><b>Add a photo to start editing</b><span>Drop images here, paste them, or choose files.<br>Add several and switch between them below.</span><button class="primary" data-add>Choose photos</button></div>
+    <div class="empty" id="empty"><b>Add a photo to start editing</b><span>Drop images here or choose files.<br>Add several and switch between them below.</span><button class="primary" data-add>Choose photos</button></div>
   </section>
 
   <div class="strip">
@@ -240,8 +301,22 @@ input[type=color]{padding:2px;height:38px}textarea{resize:vertical;min-height:70
 <div class="modal" id="exp" hidden><div class="box">
   <b style="font-size:1.1rem">Export</b>
   <div><div class="row"><span>Format</span></div><select id="fmt"><option value="image/png">PNG (keeps transparency)</option><option value="image/jpeg">JPG (smaller)</option><option value="image/webp">WebP</option></select></div>
+  <div><div class="row"><span>Size</span></div><select id="expScale"><option value="1">Full size</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="0.25">25%</option></select></div>
   <div id="qwrap" hidden><div class="row"><span>Quality</span><output id="qO">90</output></div><input type="range" id="q" min="40" max="100" value="90"></div>
   <div class="btns"><button id="expCancel">Cancel</button><button class="primary" id="expGo">Download</button></div>
+</div></div>
+<div class="modal" id="fn" hidden><div class="box">
+  <b id="fnTitle">Folder</b><input type="text" id="fnIn" maxlength="40" placeholder="Folder name" aria-label="Folder name">
+  <div class="btns"><button id="fnCancel">Cancel</button><button class="primary" id="fnOk">Save</button></div>
+</div></div>
+<div class="modal" id="act" hidden><div class="box">
+  <b id="actName">Photo</b>
+  <div class="btns" style="flex-direction:column;align-items:stretch">
+    <button id="actOpen">Open in editor</button><button id="actBg">Use as background for the current photo</button>
+    <button id="actMove">Move to folder…</button><div id="actFolders" class="btns" hidden></div>
+    <button id="actDl">Download</button><button id="actDel">Delete</button>
+  </div>
+  <button id="actClose">Close</button>
 </div></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -277,11 +352,11 @@ const cv = $('cv'), cctx = cv.getContext('2d', {willReadFrequently:true}), ov = 
 const stage = $('stage'), world = $('world'), mobile = matchMedia('(max-width:900px)');
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const clone = c => { const n = mk(c.width, c.height); n.getContext('2d').drawImage(c, 0, 0); return n; };
-let items = [], st = null, uid = 0, bgTool = 'wand', crop = null, aspect = 0, everywhere = false, hslBand = 0;
-let rail = 'presets', lpKey = 'presets', rpKey = 'adj', side = 'left', pcat = 'all', pq = '';
+let items = [], st = null, uid = 0, bgTool = 'mkeep', crop = null, aspect = 0, everywhere = false, hslBand = 0;
+let rail = 'presets', lpKey = 'presets', rpKey = 'adj', side = 'left', pcat = 'all', pq = '', dmode = 'paint', seedC = null;
 let view = {z:1, x:0, y:0}, compare = false, raf = 0, tmp = null, lastCur = null, sliding = false;
 const LEFT = ['home','library','presets','transform','mask','text'];
-const at = () => (mobile.matches && side === 'right') ? 'none' : lpKey === 'transform' ? 'crop' : lpKey === 'mask' ? bgTool : 'none';
+const at = () => (mobile.matches && side === 'right') ? 'none' : lpKey === 'transform' ? 'crop' : lpKey === 'mask' ? bgTool : lpKey === 'draw' ? (dmode === 'paint' ? 'paint' : 'addtext') : 'none';
 const toast = m => { const t = $('toast'); t.textContent = m; t.hidden = false; t.style.opacity = 1; clearTimeout(toast.h);
   toast.h = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.hidden = true, 400); }, 2600); };
 
@@ -357,7 +432,9 @@ const srcData = () => st.sd || (st.sd = st.src.getContext('2d').getImageData(0, 
 function draw() {
   if (!st) return; const s = st.src, w = s.width, h = s.height;
   if (cv.width !== w || cv.height !== h) { cv.width = ov.width = w; cv.height = ov.height = h; world.style.width = w + 'px'; world.style.height = h + 'px'; }
-  cctx.clearRect(0, 0, w, h); if (st.bg) { cctx.fillStyle = st.bg; cctx.fillRect(0, 0, w, h); }
+  cctx.clearRect(0, 0, w, h);
+  if (st.bg && st.bg.c) { const im = st.bg.c, k = Math.max(w / im.width, h / im.height); cctx.drawImage(im, (w - im.width * k) / 2, (h - im.height * k) / 2, im.width * k, im.height * k); }
+  else if (st.bg === 'blur') cctx.drawImage(blurOf(st.orig), 0, 0, w, h); else if (st.bg) { cctx.fillStyle = st.bg; cctx.fillRect(0, 0, w, h); }
   if (compare || isDef(st.P)) cctx.drawImage(s, 0, 0);
   else { if (!tmp || tmp.width !== w || tmp.height !== h) tmp = mk(w, h);
     if (!st.od || st.od.width !== w || st.od.height !== h) st.od = new ImageData(w, h);
@@ -365,7 +442,7 @@ function draw() {
   ovDraw(); clearTimeout(draw.t); draw.t = setTimeout(thumbNow, 800);
 }
 const render = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
-function thumbNow() { if (!st || !cv.width) return; st.thumb = thumbOf(cv); document.querySelectorAll(`[data-id="${st.id}"] img`).forEach(i => i.src = st.thumb); }
+function thumbNow() { if (!st || !cv.width) return; st.thumb = thumbOf(cv); document.querySelectorAll(`[data-id="${st.id}"] img`).forEach(i => i.src = st.thumb); drawHist(); }
 
 // ---------- history ----------
 const snap = () => ({src: st.src, orig: st.orig, P: {...st.P}, bg: st.bg, preset: st.preset});
@@ -377,7 +454,7 @@ function trim() {
 }
 function pushH() { st.hist.push(snap()); st.redo.length = 0; trim(); btns(); }
 function mutSrc() { pushH(); st.src = clone(st.src); st.sd = null; }
-function restore(sn) { const w = st.src.width, h = st.src.height; st.src = sn.src; st.orig = sn.orig; st.P = {...sn.P}; st.bg = sn.bg; st.preset = sn.preset; st.sd = null; crop = null;
+function restore(sn) { const w = st.src.width, h = st.src.height; st.src = sn.src; st.orig = sn.orig; st.P = {...sn.P}; st.bg = sn.bg; st.preset = sn.preset; st.sd = null; crop = null; seedC = null;
   syncAll(); if (st.src.width !== w || st.src.height !== h) fit(); }
 function undo() { if (st && st.hist.length) { st.redo.push(snap()); restore(st.hist.pop()); } }
 function redo() { if (st && st.redo.length) { st.hist.push(snap()); restore(st.redo.pop()); } }
@@ -386,14 +463,15 @@ function btns() { const n = !st; $('undo').disabled = n || !st.hist.length; $('r
 // ---------- library ----------
 const thumbOf = c => { const k = 140 / Math.max(c.width, c.height), t = mk(Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k)));
   t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/png'); };
-function addFiles(files) {
+function addFiles(files, opts = {}) {
   [...files].filter(f => f.type.startsWith('image/')).forEach(f => {
     const u = URL.createObjectURL(f), im = new Image();
     im.onload = () => {
       const k = Math.min(1, (mobile.matches ? 1200 : 1600) / Math.max(im.naturalWidth, im.naturalHeight));
       const src = mk(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k));
       src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); URL.revokeObjectURL(u);
-      const it = {id: ++uid, name: (f.name || 'pasted').replace(/\.[^.]+$/, ''), src, orig: src, P: {...DEF}, bg: null, preset: null, hist: [], redo: [], thumb: thumbOf(src)};
+      const it = {id: ++uid, name: (f.name || 'photo').replace(/\.[^.]+$/, ''), src, orig: src, P: {...DEF}, bg: null, preset: null, hist: [], redo: [], thumb: thumbOf(src)};
+      if (opts.libId) it.libId = opts.libId; else if (opts.save !== false) saveOriginal(f, src, it);
       items.push(it); select(it);
     };
     im.onerror = () => toast('Could not read that image.'); im.src = u;
@@ -401,12 +479,12 @@ function addFiles(files) {
 }
 function renderLib() {
   const h = (it, x) => `<div class="th ${it === st ? 'cur' : ''}" data-id="${it.id}" tabindex="0"><img src="${it.thumb}" alt="${it.name}"><button class="x" data-x="${it.id}" aria-label="Remove photo">×</button></div>`;
-  $('films').innerHTML = items.map(h).join(''); $('libGrid').innerHTML = items.map(h).join('');
+  $('films').innerHTML = items.map(h).join('');
   const cur = $('films').querySelector('.cur'); if (cur) cur.scrollIntoView({block: 'nearest', inline: 'nearest'});
 }
 function select(it) {
   if (st && cv.width) st.thumb = thumbOf(cv);
-  st = it; crop = null; $('empty').hidden = true; world.hidden = false; cv.width = 0; syncAll(); fit();
+  st = it; crop = null; seedC = null; $('empty').hidden = true; world.hidden = false; cv.width = 0; syncAll(); fit();
 }
 function libClick(e) {
   const x = e.target.closest('[data-x]');
@@ -414,7 +492,7 @@ function libClick(e) {
     if (st === it) { st = null; if (items.length) select(items[items.length - 1]); else { world.hidden = true; $('empty').hidden = false; syncAll(); } } else renderLib(); return; }
   const th = e.target.closest('.th'); if (th) { const it = items.find(i => i.id == th.dataset.id); if (it && it !== st) select(it); }
 }
-$('films').addEventListener('click', libClick); $('libGrid').addEventListener('click', libClick);
+$('films').addEventListener('click', libClick);
 $('tsz').oninput = e => document.querySelector('.strip').style.setProperty('--ts', e.target.value + 'px');
 
 // ---------- view ----------
@@ -435,11 +513,12 @@ function ovDraw(cur) {
   if (t === 'crop' && crop) { octx.fillStyle = 'rgba(0,0,0,.55)'; octx.fillRect(0, 0, ov.width, ov.height); octx.clearRect(crop.x, crop.y, crop.w, crop.h);
     octx.strokeStyle = '#fff'; octx.lineWidth = lw; octx.strokeRect(crop.x, crop.y, crop.w, crop.h); octx.fillStyle = '#fff'; const hs = 7 / view.z;
     [[0,0],[1,0],[0,1],[1,1]].forEach(([a, b]) => octx.fillRect(crop.x + a * crop.w - hs, crop.y + b * crop.h - hs, hs * 2, hs * 2)); }
-  if ((t === 'erase' || t === 'restore') && lastCur) { octx.strokeStyle = '#fff'; octx.lineWidth = lw; octx.beginPath(); octx.arc(lastCur.x, lastCur.y, $('bs').value / 2, 0, 7); octx.stroke(); }
+  if (seedC && lpKey === 'mask') { octx.globalAlpha = .55; octx.drawImage(seedC, 0, 0); octx.globalAlpha = 1; }
+  if (['erase', 'restore', 'mkeep', 'mrem', 'paint'].includes(t) && lastCur) { octx.strokeStyle = '#fff'; octx.lineWidth = lw; octx.beginPath(); octx.arc(lastCur.x, lastCur.y, brushR(), 0, 7); octx.stroke(); }
 }
 
 // ---------- geometry / crop ----------
-function geo(fn) { pushH(); const same = st.orig === st.src; st.src = fn(st.src); st.orig = same ? st.src : fn(st.orig); st.sd = null; crop = null; syncAll(); fit(); }
+function geo(fn) { pushH(); const same = st.orig === st.src; st.src = fn(st.src); st.orig = same ? st.src : fn(st.orig); st.sd = null; crop = null; seedC = null; syncAll(); fit(); }
 const rot = cw => c => { const n = mk(c.height, c.width), x = n.getContext('2d'); x.translate(cw ? n.width : 0, cw ? 0 : n.height); x.rotate(cw ? Math.PI / 2 : -Math.PI / 2); x.drawImage(c, 0, 0); return n; };
 const flip = hz => c => { const n = mk(c.width, c.height), x = n.getContext('2d'); x.translate(hz ? c.width : 0, hz ? 0 : c.height); x.scale(hz ? -1 : 1, hz ? 1 : -1); x.drawImage(c, 0, 0); return n; };
 const need = () => { if (!st) { toast('Add a photo first.'); return false; } return true; };
@@ -472,14 +551,34 @@ function removeBg(seeds) {
 $('autoBg').onclick = () => { if (!need()) return; const W = st.src.width - 1, H = st.src.height - 1; removeBg([{x:0,y:0},{x:W,y:0},{x:0,y:H},{x:W,y:H}]); };
 $('every').onclick = e => { everywhere = !everywhere; e.currentTarget.textContent = 'Remove everywhere: ' + (everywhere ? 'on' : 'off'); e.currentTarget.classList.toggle('on', everywhere); };
 $('tol').oninput = e => $('tolO').textContent = e.target.value; $('bs').oninput = e => $('bsO').textContent = e.target.value;
-$('bgTools').onclick = e => { const b = e.target.closest('button'); if (!b) return; bgTool = b.dataset.b; nav(); };
+$('lp').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; bgTool = b.dataset.b; nav(); });
 function setBg(v) { if (!need()) return; pushH(); st.bg = v || null; render(); }
 $('lp').querySelectorAll('[data-f]').forEach(b => b.onclick = () => setBg(b.dataset.f));
 $('bgc').oninput = e => { if (!st) return; if (!sliding) { pushH(); sliding = true; } st.bg = e.target.value; render(); }; $('bgc').onchange = () => sliding = false;
-function dab(p) { const r = $('bs').value / 2, x = st.src.getContext('2d'); x.save(); x.beginPath(); x.arc(p.x, p.y, r, 0, 7);
-  if (bgTool === 'erase') { x.globalCompositeOperation = 'destination-out'; x.fill(); }
-  else { x.clip(); const a = p.x - r, b = p.y - r, z = r * 2; x.drawImage(st.orig, a, b, z, z, a, b, z, z); } x.restore(); st.sd = null; }
-function stroke(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, $('bs').value / 4)); for (let i = 1; i <= n; i++) dab({x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n}); }
+const brushR = () => at() === 'paint' ? $('dsz').value * st.src.width / 2000 : $('bs').value / 2;
+const bt = mk(8, 8), btx = bt.getContext('2d');
+const ensureSeed = () => { if (!seedC || seedC.width !== st.src.width || seedC.height !== st.src.height) seedC = mk(st.src.width, st.src.height); };
+function dab(p) {
+  const t = at(), r = brushR(), soft = (t === 'erase' || t === 'restore') ? $('bsoft').value / 100 : 0;
+  if (t === 'mkeep' || t === 'mrem') { const x = seedC.getContext('2d'); x.fillStyle = t === 'mkeep' ? '#00e060' : '#ff2d4a'; x.beginPath(); x.arc(p.x, p.y, r, 0, 7); x.fill(); return; }
+  const x = st.src.getContext('2d');
+  if (t === 'paint') { x.fillStyle = $('dcol').value; x.beginPath(); x.arc(p.x, p.y, r, 0, 7); x.fill(); }
+  else if (t === 'erase') {
+    x.save(); x.globalCompositeOperation = 'destination-out';
+    if (soft > .02) { const q = x.createRadialGradient(p.x, p.y, r * (1 - soft), p.x, p.y, r); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(p.x - r, p.y - r, r * 2, r * 2); }
+    else { x.beginPath(); x.arc(p.x, p.y, r, 0, 7); x.fill(); }
+    x.restore();
+  } else if (t === 'restore') {
+    const z = Math.ceil(r * 2) + 2; if (bt.width !== z) { bt.width = z; bt.height = z; }
+    btx.globalCompositeOperation = 'source-over'; btx.clearRect(0, 0, z, z); btx.drawImage(st.orig, p.x - z / 2, p.y - z / 2, z, z, 0, 0, z, z);
+    btx.globalCompositeOperation = 'destination-in';
+    if (soft > .02) { const q = btx.createRadialGradient(z / 2, z / 2, r * (1 - soft), z / 2, z / 2, r); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); btx.fillStyle = q; btx.fillRect(0, 0, z, z); }
+    else { btx.fillStyle = '#000'; btx.beginPath(); btx.arc(z / 2, z / 2, r, 0, 7); btx.fill(); }
+    x.drawImage(bt, p.x - z / 2, p.y - z / 2);
+  }
+  st.sd = null;
+}
+function stroke(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, brushR() / 2)); for (let i = 1; i <= n; i++) dab({x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n}); }
 
 // ---------- text art ----------
 $('ts').oninput = e => $('tsO').textContent = e.target.value;
@@ -506,7 +605,7 @@ $('taGo').onclick = () => {
 // ---------- right panel: sliders, curve, HSL ----------
 const sRow = (k, label, min = -100, max = 100, step = 1) => `<div class="srow"><label for="s_${k}">${label}</label><input id="s_${k}" type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="0" ${TRK[k] ? `style="--trk:${TRK[k]}"` : ''}><output id="o_${k}">0</output></div>`;
 const sec = (title, icon, body, open) => `<div class="sec ${open ? 'open' : ''}"><button class="sh" data-sec>${ic(icon)}<b>${title}</b>${ic('chev').replace('class="ic"', 'class="ic chev"')}</button><div class="sb">${body}</div></div>`;
-$('rp_adj').innerHTML =
+$('rp_adj').innerHTML = '<canvas id="hist" width="260" height="70"></canvas>' +
   sec('Light', 'sun', sRow('exposure', 'Exposure', -4, 4, .05) + sRow('contrast', 'Contrast') + sRow('highlights', 'Highlights') + sRow('shadows', 'Shadows') + sRow('whites', 'Whites') + sRow('blacks', 'Blacks'), true) +
   sec('Colour', 'color', sRow('temp', 'Temp') + sRow('tint', 'Tint') + sRow('vibrance', 'Vibrance') + sRow('saturation', 'Saturation'), true) +
   sec('Tone Curve', 'curve', '<canvas id="curve" width="260" height="260"></canvas><div class="small">Tap the line to add a point and drag it. Double-click a point to remove it.</div>', false) +
@@ -581,6 +680,278 @@ function renderPresets() {
 $('presets').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || !st) return; const p = PRE.find(x => x[0] === b.dataset.p);
   pushH(); st.P = {...DEF, ...p[2]}; st.preset = p[0]; syncSliders(); render(); renderPresets(); };
 
+// ---------- quick fixes & effects ----------
+const QUICK = {'b+':['exposure',.25],'b-':['exposure',-.25],'c+':['contrast',15],'c-':['contrast',-15],'w':['temp',15],'k':['temp',-15],'s+':['saturation',15],'s-':['saturation',-15]};
+$('quick').onclick = e => { const b = e.target.closest('button'); if (!b || !need()) return; const [k, d] = QUICK[b.dataset.q], lim = k === 'exposure' ? 4 : 100;
+  pushH(); st.P[k] = clamp((st.P[k] || 0) + d, -lim, lim); st.preset = null; syncSliders(); render(); };
+$('qAuto').onclick = () => {
+  if (!need()) return; const d = srcData().data, hist = new Uint32Array(256); let n = 0;
+  for (let i = 0; i < d.length; i += 16) if (d[i+3] > 20) { hist[(.299 * d[i] + .587 * d[i+1] + .114 * d[i+2]) | 0]++; n++; }
+  let acc = 0, lo = 0, hi = 255; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * .005) { lo = v; break; } }
+  acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * .005) { hi = v; break; } }
+  const pts = [[0, 0]]; if (lo > 6) pts.push([lo / 255, 0]); if (hi < 249 && hi > lo + 20) pts.push([hi / 255, 1]); pts.push([1, 1]);
+  pushH(); st.P.curve = pts.length > 2 ? pts : null; st.P.vibrance = Math.max(st.P.vibrance || 0, 12); st.preset = null; syncSliders(); render();
+  toast(pts.length > 2 ? 'Auto enhanced.' : 'Already well balanced. Added a little colour.');
+};
+const FX = [['Vignette',{vignette:55}],['Film Grain',{grain:45}],['Fade',{fade:40}],['B&W',{bw:100}],['Sepia',{sepia:100}],['Soft Glow',{exposure:.15,fade:15,contrast:-12,vibrance:15}]];
+function renderFx() {
+  if (lpKey !== 'effects') return; const box = $('fxGrid');
+  if (!st) { box.innerHTML = '<div class="small" style="grid-column:1/-1">Add a photo to preview effects on it.</div>'; return; }
+  box.innerHTML = FX.map(([n, p]) => `<button data-fx="${n}"><div class="pimg"><img src="${presetThumb('fx:' + n, p)}" alt=""></div>${n}</button>`).join('');
+}
+$('fxGrid').onclick = e => { const b = e.target.closest('[data-fx]'); if (!b || !st) return; const f = FX.find(x => x[0] === b.dataset.fx);
+  pushH(); Object.assign(st.P, f[1]); st.preset = null; syncSliders(); render(); };
+
+// ---------- cutout: smart select, AI, region tools, refine ----------
+// Interactive segmentation: colour models from keep/remove marks, then edge-aware smoothing of the "keep" probability.
+function segment(px, w, h, lab) {
+  const n = w * h, bin = i => ((px[i*4] >> 4) << 8) | ((px[i*4+1] >> 4) << 4) | (px[i*4+2] >> 4);
+  const fg = new Float32Array(4096), bg = new Float32Array(4096); let nf = 0, nb = 0;
+  for (let i = 0; i < n; i++) { if (lab[i] === 1) { fg[bin(i)]++; nf++; } else if (lab[i] === -1) { bg[bin(i)]++; nb++; } }
+  if (nb < 40) { bg.fill(0); nb = 0; for (let i = 0; i < n; i++) if (lab[i] !== 1) { bg[bin(i)]++; nb++; } }
+  const e = 2e-4, p0 = new Float32Array(n), p = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const b = bin(i), f = fg[b] / nf, g = bg[b] / nb; p0[i] = lab[i] === 1 ? 1 : lab[i] === -1 ? 0 : (f + e) / (f + g + 2 * e); p[i] = p0[i]; }
+  const wr = new Float32Array(n), wd = new Float32Array(n), dist = (a, b) => { const dr = px[a*4] - px[b*4], dg = px[a*4+1] - px[b*4+1], db = px[a*4+2] - px[b*4+2]; return dr*dr + dg*dg + db*db; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (x < w - 1) wr[i] = Math.exp(-dist(i, i + 1) / 1800) + .01; if (y < h - 1) wd[i] = Math.exp(-dist(i, i + w) / 1800) + .01; }
+  for (let it = 0; it < 60; it++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (lab[i]) continue; let s = .5 * p0[i], d = .5;
+    if (x > 0) { s += wr[i-1] * p[i-1]; d += wr[i-1]; } if (x < w - 1) { s += wr[i] * p[i+1]; d += wr[i]; }
+    if (y > 0) { s += wd[i-w] * p[i-w]; d += wd[i-w]; } if (y < h - 1) { s += wd[i] * p[i+w]; d += wd[i]; }
+    p[i] = s / d;
+  }
+  return p;
+}
+$('clearMarks').onclick = () => { seedC = null; ovDraw(); };
+$('smartCut').onclick = () => {
+  if (!need()) return; if (!seedC) { toast('Mark what to keep first (Mark keep).'); return; }
+  const W = st.src.width, H = st.src.height, k = Math.min(1, 480 / Math.max(W, H)), w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k)), n = w * h;
+  const wc = mk(w, h), wx = wc.getContext('2d', {willReadFrequently: true}); wx.drawImage(st.src, 0, 0, w, h);
+  const sc = mk(w, h), sx = sc.getContext('2d', {willReadFrequently: true}); sx.imageSmoothingEnabled = false; sx.drawImage(seedC, 0, 0, w, h);
+  const px = wx.getImageData(0, 0, w, h).data, sd = sx.getImageData(0, 0, w, h).data, lab = new Int8Array(n); let nk = 0;
+  for (let i = 0; i < n; i++) if (sd[i*4+3] > 128) { if (sd[i*4+1] > 150) { lab[i] = 1; nk++; } else lab[i] = -1; }
+  if (!nk) { toast('Mark what to keep first (Mark keep).'); return; }
+  if ($('edgeBg').checked) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < 2 || y < 2 || x >= w - 2 || y >= h - 2) && !lab[y*w+x]) lab[y*w+x] = -1;
+  for (let i = 0; i < n; i++) if (px[i*4+3] < 20 && !lab[i]) lab[i] = -1;
+  const p = segment(px, w, h, lab), mc = mk(w, h), mx = mc.getContext('2d'), md = mx.createImageData(w, h);
+  for (let i = 0; i < n; i++) { const t = clamp((p[i] - .35) / .3, 0, 1); md.data[i*4] = md.data[i*4+1] = md.data[i*4+2] = 255; md.data[i*4+3] = t * t * (3 - 2 * t) * 255; }
+  mx.putImageData(md, 0, 0);
+  mutSrc(); const x0 = st.src.getContext('2d'), id = x0.getImageData(0, 0, W, H), d = id.data, fc = mk(W, H), fx = fc.getContext('2d', {willReadFrequently: true});
+  fx.imageSmoothingQuality = 'high'; fx.drawImage(mc, 0, 0, W, H); const m = fx.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < W * H; i++) { let a = clamp((m[i*4+3] / 255 - .25) / .5, 0, 1); a = a * a * (3 - 2 * a); d[i*4+3] = Math.min(d[i*4+3], a * 255); }
+  x0.putImageData(id, 0, 0); seedC = null; st.sd = null; render(); toast('Cut out. Add more marks and cut again to fix it, or use the fix-up tools.');
+  if ($('autoBgSave').checked) saveBackground();
+};
+const AI_SRC = ['https://esm.sh/@imgly/background-removal@1.7.0', 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm'];
+const aiMsg = $('aiMsg');
+$('aiCut').onclick = async () => {
+  if (!need()) return; const btn = $('aiCut'), W = st.src.width, H = st.src.height; btn.disabled = true; aiMsg.textContent = 'Loading AI…';
+  const blob = await new Promise(r => st.src.toBlob(r, 'image/png')); let out = null, err = null;
+  for (const u of AI_SRC) {
+    try { const mod = await import(u), rb = mod.removeBackground || mod.default;
+      out = await rb(blob, {model: $('aiQ').value, device: 'cpu', output: {format: 'image/png'},
+        progress: (key, c, t) => { aiMsg.textContent = String(key).startsWith('fetch') ? `Downloading AI model… ${Math.round(c / t * 100)}%` : 'Finding the subject…'; }});
+      break; } catch (e) { err = e; aiMsg.textContent = 'Trying another source…'; }
+  }
+  btn.disabled = false;
+  if (!out) { console.error(err); aiMsg.textContent = 'AI cutout could not load. It needs internet, and some networks block it. Use Smart select below instead.'; return; }
+  const bmp = await createImageBitmap(out), c = mk(W, H), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(bmp, 0, 0, W, H); const m = x.getImageData(0, 0, W, H).data;
+  mutSrc(); const x0 = st.src.getContext('2d'), id = x0.getImageData(0, 0, W, H), d = id.data;
+  for (let i = 0; i < W * H; i++) d[i*4+3] = Math.min(d[i*4+3], m[i*4+3]);
+  x0.putImageData(id, 0, 0); st.sd = null; render(); aiMsg.textContent = 'Done. Fix any edges with the tools below, or Undo.';
+  if ($('autoBgSave').checked) saveBackground();
+};
+function regionOp(p, only) {
+  const W = st.src.width, H = st.src.height, x = p.x | 0, y = p.y | 0; if (x < 0 || y < 0 || x >= W || y >= H) return;
+  mutSrc(); const cx2 = st.src.getContext('2d'), id = cx2.getImageData(0, 0, W, H), d = id.data, vis = new Uint8Array(W * H), s0 = y * W + x;
+  if (d[s0*4+3] < 16) { const sn = st.hist.pop(); st.src = sn.src; st.sd = null; btns(); toast('Tap on a visible part of the photo.'); return; }
+  const stk = [s0]; vis[s0] = 1;
+  while (stk.length) { const i = stk.pop(), xx = i % W, add = j => { if (!vis[j] && d[j*4+3] >= 16) { vis[j] = 1; stk.push(j); } };
+    if (xx > 0) add(i - 1); if (xx < W - 1) add(i + 1); if (i >= W) add(i - W); if (i < W * (H - 1)) add(i + W); }
+  for (let i = 0; i < W * H; i++) { const hit = vis[i] === 1; if (only ? !hit : hit) d[i*4+3] = 0; }
+  cx2.putImageData(id, 0, 0); st.sd = null; render();
+}
+function boxAlpha(a, W, H, r) {
+  const t = new Float32Array(W * H), out = new Uint8Array(W * H), q = 2 * r + 1;
+  for (let y = 0; y < H; y++) { let s = 0; const o = y * W; for (let x = -r; x <= r; x++) s += a[o + clamp(x, 0, W - 1)];
+    for (let x = 0; x < W; x++) { t[o + x] = s / q; s += a[o + Math.min(W - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+  for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[clamp(y, 0, H - 1) * W + x];
+    for (let y = 0; y < H; y++) { out[y * W + x] = s / q; s += t[Math.min(H - 1, y + r + 1) * W + x] - t[Math.max(0, y - r) * W + x]; } }
+  return out;
+}
+$('rfGo').onclick = () => {
+  if (!need()) return; const f = +$('rfF').value, sh = +$('rfS').value; if (!f && !sh) { toast('Move Feather or Shift edge first.'); return; }
+  mutSrc(); const W = st.src.width, H = st.src.height, x0 = st.src.getContext('2d'), id = x0.getImageData(0, 0, W, H), d = id.data;
+  const o = (st.orig.width === W && st.orig.height === H) ? st.orig.getContext('2d').getImageData(0, 0, W, H).data : d; let a = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) a[i] = d[i*4+3];
+  for (let k = 0; k < Math.abs(sh); k++) { const b = new Uint8Array(a), grow = sh > 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = a[i];
+      const nb = [x > 0 ? a[i-1] : a[i], x < W - 1 ? a[i+1] : a[i], y > 0 ? a[i-W] : a[i], y < H - 1 ? a[i+W] : a[i]];
+      for (const q of nb) v = grow ? Math.max(v, q) : Math.min(v, q); b[i] = v; }
+    a = b; }
+  if (f) a = boxAlpha(a, W, H, f);
+  for (let i = 0; i < W * H; i++) { if (a[i] > 0 && d[i*4+3] === 0) { d[i*4] = o[i*4]; d[i*4+1] = o[i*4+1]; d[i*4+2] = o[i*4+2]; } d[i*4+3] = a[i]; }
+  x0.putImageData(id, 0, 0); st.sd = null; render();
+};
+let bl = {src: null, c: null};
+function blurOf(o) {
+  if (bl.src === o) return bl.c; const w = o.width, h = o.height, a = mk(Math.max(2, w >> 4), Math.max(2, h >> 4)), ax = a.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(o, 0, 0, a.width, a.height);
+  const b = mk(Math.max(2, w >> 2), Math.max(2, h >> 2)), bx = b.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 0, 0, b.width, b.height); bl = {src: o, c: b}; return b;
+}
+
+// ---------- draw & text, straighten, resize, histogram ----------
+function syncDraw() {
+  document.querySelectorAll('#dmode button').forEach(b => b.classList.toggle('on', b.dataset.d === dmode));
+  document.querySelectorAll('.d-paint').forEach(el => el.hidden = dmode !== 'paint'); document.querySelectorAll('.d-text').forEach(el => el.hidden = dmode !== 'text');
+}
+$('dmode').onclick = e => { const b = e.target.closest('button'); if (!b) return; dmode = b.dataset.d; nav(); };
+[['bsoft', 'bsfO'], ['rfF', 'rfFO'], ['rfS', 'rfSO'], ['dsz', 'dszO'], ['dts', 'dtsO'], ['str', 'strO']].forEach(([a, b]) => $(a).addEventListener('input', e => $(b).textContent = e.target.value));
+function placeText(p) {
+  const txt = $('dtxt').value; if (!txt.trim()) { toast('Type your text first.'); return; }
+  mutSrc(); const x = st.src.getContext('2d'), px = Math.max(8, $('dts').value / 100 * st.src.width), lines = txt.split('\n');
+  x.save(); x.font = $('dfont').value.replace('{s}', px); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = $('dcol').value; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = px * .08;
+  lines.forEach((l, i) => x.fillText(l, p.x, p.y + (i - (lines.length - 1) / 2) * px * 1.15)); x.restore(); st.sd = null; render();
+}
+$('strGo').onclick = () => {
+  if (!need()) return; const deg = +$('str').value; if (!deg) { toast('Move the angle slider first.'); return; } const a = deg * Math.PI / 180;
+  geo(c => { const w = c.width, h = c.height, n = mk(w, h), x = n.getContext('2d'), s = Math.cos(Math.abs(a)) + Math.sin(Math.abs(a)) * Math.max(w / h, h / w);
+    x.imageSmoothingQuality = 'high'; x.translate(w / 2, h / 2); x.rotate(a); x.scale(s, s); x.drawImage(c, -w / 2, -h / 2); return n; });
+  $('str').value = 0; $('strO').textContent = '0';
+};
+$('lp').querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { if (!need()) return; const f = +b.dataset.rs;
+  geo(c => { const n = mk(Math.max(8, Math.round(c.width * f)), Math.max(8, Math.round(c.height * f))), x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n.width, n.height); return n; }); });
+function drawHist() {
+  const hc = $('hist'); if (!hc || !st || !cv.width || !hc.offsetParent) return; const x = hc.getContext('2d'), W = hc.width, H = hc.height, d = cctx.getImageData(0, 0, cv.width, cv.height).data, bins = [new Float32Array(64), new Float32Array(64), new Float32Array(64)];
+  for (let i = 0; i < d.length; i += 16) if (d[i+3] > 20) { bins[0][d[i] >> 2]++; bins[1][d[i+1] >> 2]++; bins[2][d[i+2] >> 2]++; }
+  let mx = 1; bins.forEach(b => { for (let i = 1; i < 63; i++) mx = Math.max(mx, b[i]); });
+  x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
+  ['rgba(255,70,70,.85)', 'rgba(70,255,100,.85)', 'rgba(80,120,255,.85)'].forEach((c, ci) => { x.fillStyle = c; for (let i = 0; i < 64; i++) { const hh = Math.min(1, bins[ci][i] / mx) * (H - 4); x.fillRect(i * W / 64, H - hh, W / 64 + .5, hh); } });
+  x.globalCompositeOperation = 'source-over';
+}
+
+// ---------- library (folders, saved on this device) ----------
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+let db = null, libOK = false, libFolder = 'All', actId = null, fnCb = null;
+const idbReady = new Promise(res => { try { const rq = indexedDB.open('lunex-studio', 1);
+  rq.onupgradeneeded = () => { rq.result.createObjectStore('meta', {keyPath: 'id', autoIncrement: true}); rq.result.createObjectStore('blobs'); };
+  rq.onsuccess = () => { db = rq.result; res(true); }; rq.onerror = () => res(false); rq.onblocked = () => res(false); } catch (e) { res(false); } });
+const loadFolders = () => { let f = []; try { f = JSON.parse(localStorage.getItem('lunex-folders') || '[]'); } catch (e) {} if (!Array.isArray(f)) f = [];
+  ['Uploads', 'Backgrounds'].forEach(n => { if (!f.includes(n)) f.push(n); }); return f; };
+const lib = {items: [], folders: loadFolders()};
+const saveFolders = () => { try { localStorage.setItem('lunex-folders', JSON.stringify(lib.folders)); } catch (e) {} };
+const libPut = m => new Promise(ok => { try { const t = db.transaction('meta', 'readwrite'); t.objectStore('meta').put(m); t.oncomplete = () => ok(); t.onerror = () => ok(); } catch (e) { ok(); } });
+const libBlob = id => new Promise(ok => { const r = db.transaction('blobs').objectStore('blobs').get(id); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+const libDel = id => new Promise(ok => { const t = db.transaction(['meta', 'blobs'], 'readwrite'); t.objectStore('meta').delete(id); t.objectStore('blobs').delete(id); t.oncomplete = () => ok(); t.onerror = () => ok(); });
+async function libSave(blob, name, folder) {
+  if (!libOK) return null;
+  try {
+    const bm = await createImageBitmap(blob), k = 160 / Math.max(bm.width, bm.height), t = mk(Math.max(1, Math.round(bm.width * k)), Math.max(1, Math.round(bm.height * k)));
+    t.getContext('2d').drawImage(bm, 0, 0, t.width, t.height);
+    const meta = {name, folder, thumb: t.toDataURL('image/png'), w: bm.width, h: bm.height, t: Date.now()};
+    const id = await new Promise((ok, no) => { const tr = db.transaction(['meta', 'blobs'], 'readwrite'); let nid; const r = tr.objectStore('meta').add(meta);
+      r.onsuccess = () => { nid = r.result; tr.objectStore('blobs').put(blob, nid); }; tr.oncomplete = () => ok(nid); tr.onerror = tr.onabort = () => no(tr.error); });
+    meta.id = id; lib.items.push(meta); renderLibrary(); return id;
+  } catch (e) { toast('Could not save to the library. Storage may be full.'); return null; }
+}
+async function saveOriginal(f, src, it) {
+  let blob = f; if (f.size > 6e6) blob = await new Promise(r => src.toBlob(r, 'image/jpeg', .92));
+  it.libId = await libSave(blob, it.name, libFolder === 'All' ? 'Uploads' : libFolder);
+}
+function renderLibrary() {
+  if (lpKey !== 'library') return;
+  const cnt = f => f === 'All' ? lib.items.length : lib.items.filter(i => i.folder === f).length;
+  $('folders').innerHTML = ['All', ...lib.folders].map(f => `<button data-fo="${esc(f)}" class="fb ${f === libFolder ? 'on' : ''}">${ic('folder')}<span>${esc(f)}</span><em>${cnt(f)}</em></button>`).join('');
+  const custom = !['All', 'Uploads', 'Backgrounds'].includes(libFolder); $('renFolder').disabled = !custom; $('delFolder').disabled = !custom;
+  const list = lib.items.filter(i => libFolder === 'All' || i.folder === libFolder).sort((a, b) => b.t - a.t);
+  $('libItems').innerHTML = !libOK ? '<div class="small" style="grid-column:1/-1">Saving to the library is not available in this browser mode (a private window?). Your photos still open and edit normally.</div>'
+    : list.length ? list.map(i => `<div class="libi" draggable="true" data-lid="${i.id}"><div class="th"><img src="${i.thumb}" alt="${esc(i.name)}"><button class="x" data-act="${i.id}" aria-label="Photo options">⋯</button></div><span>${esc(i.name)}</span></div>`).join('')
+    : '<div class="small" style="grid-column:1/-1">Nothing here yet. Add photos, or save an edit.</div>';
+}
+async function openLib(id) {
+  const m = lib.items.find(i => i.id === id); if (!m) return; const ex = items.find(i => i.libId === id); if (ex) { select(ex); return; }
+  const b = await libBlob(id); if (!b) { toast('Could not open that image.'); return; }
+  addFiles([new File([b], m.name + '.png', {type: b.type || 'image/png'})], {save: false, libId: id});
+}
+function moveItem(id, folder) { const m = lib.items.find(i => i.id === id); if (!m || m.folder === folder) return; m.folder = folder; libPut(m); renderLibrary(); toast('Moved to ' + folder + '.'); }
+$('libItems').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) { openAct(+a.dataset.act); return; } const t = e.target.closest('[data-lid]'); if (t) openLib(+t.dataset.lid); });
+$('libItems').addEventListener('dragstart', e => { const t = e.target.closest('[data-lid]'); if (t) e.dataTransfer.setData('text/lunex-id', t.dataset.lid); });
+$('folders').addEventListener('click', e => { const b = e.target.closest('[data-fo]'); if (b) { libFolder = b.dataset.fo; renderLibrary(); } });
+$('folders').addEventListener('dragover', e => { if (e.target.closest('[data-fo]')) e.preventDefault(); });
+$('folders').addEventListener('drop', e => { const b = e.target.closest('[data-fo]'), id = e.dataTransfer.getData('text/lunex-id');
+  if (b && id) { e.preventDefault(); e.stopPropagation(); if (b.dataset.fo !== 'All') moveItem(+id, b.dataset.fo); } });
+function askName(title, val, cb) { $('fnTitle').textContent = title; $('fnIn').value = val || ''; $('fn').hidden = false; fnCb = cb; setTimeout(() => $('fnIn').focus(), 30); }
+$('fnOk').onclick = () => { const v = $('fnIn').value.trim(); if (v && fnCb) fnCb(v); };
+$('fnCancel').onclick = () => $('fn').hidden = true; $('fnIn').onkeydown = e => { if (e.key === 'Enter') $('fnOk').click(); };
+const badName = v => v.toLowerCase() === 'all' || lib.folders.some(f => f.toLowerCase() === v.toLowerCase());
+$('newFolder').onclick = () => askName('New folder', '', v => { if (badName(v)) { toast('Pick a different folder name.'); return; }
+  lib.folders.push(v); saveFolders(); libFolder = v; $('fn').hidden = true; renderLibrary(); });
+$('renFolder').onclick = () => { const old = libFolder; askName('Rename folder', old, v => { if (v !== old && badName(v)) { toast('Pick a different folder name.'); return; }
+  lib.items.filter(i => i.folder === old).forEach(i => { i.folder = v; libPut(i); }); lib.folders[lib.folders.indexOf(old)] = v; saveFolders(); libFolder = v; $('fn').hidden = true; renderLibrary(); }); };
+$('delFolder').onclick = () => { const old = libFolder, n = lib.items.filter(i => i.folder === old).length;
+  if (!confirm(`Delete the folder "${old}"? ${n ? n + ' photo' + (n > 1 ? 's' : '') + ' will move to Uploads.' : ''}`)) return;
+  lib.items.filter(i => i.folder === old).forEach(i => { i.folder = 'Uploads'; libPut(i); }); lib.folders = lib.folders.filter(f => f !== old); saveFolders(); libFolder = 'All'; renderLibrary(); };
+$('saveCur').onclick = async () => { if (!need()) return; if (!libOK) { toast('Library is not available in this browser mode.'); return; }
+  compare = false; draw(); const b = await new Promise(r => cv.toBlob(r, 'image/png')), f = libFolder === 'All' ? 'Uploads' : libFolder;
+  if (await libSave(b, st.name + '-edit', f)) toast('Saved to ' + f + '.'); };
+function openAct(id) { const m = lib.items.find(i => i.id === id); if (!m) return; actId = id; $('actName').textContent = m.name; $('actBg').disabled = !st; $('actFolders').hidden = true; $('act').hidden = false; }
+$('actClose').onclick = () => $('act').hidden = true;
+$('actOpen').onclick = () => { $('act').hidden = true; openLib(actId); };
+$('actMove').onclick = () => { const m = lib.items.find(i => i.id === actId), box = $('actFolders'); box.hidden = !box.hidden;
+  box.innerHTML = lib.folders.filter(f => f !== m.folder).map(f => `<button data-mvf="${esc(f)}">${esc(f)}</button>`).join(''); };
+$('actFolders').onclick = e => { const b = e.target.closest('[data-mvf]'); if (b) { moveItem(actId, b.dataset.mvf); $('act').hidden = true; } };
+$('actDl').onclick = async () => { const m = lib.items.find(i => i.id === actId), b = await libBlob(actId); if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+  a.download = m.name + '.' + ((b.type || 'image/png').split('/')[1] || 'png').replace('jpeg', 'jpg'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
+$('actDel').onclick = async () => { const m = lib.items.find(i => i.id === actId); if (!m || !confirm(`Delete "${m.name}" from the library?`)) return;
+  await libDel(actId); lib.items = lib.items.filter(i => i.id !== actId); $('act').hidden = true; renderLibrary(); };
+$('actBg').onclick = async () => { if (!st) return; const b = await libBlob(actId); if (!b) return; const bm = await createImageBitmap(b), k = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = mk(Math.round(bm.width * k), Math.round(bm.height * k));
+  c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); pushH(); st.bg = {c}; render(); $('act').hidden = true; toast('Background set. Undo removes it.'); };
+idbReady.then(async ok => { libOK = ok;
+  if (ok) { lib.items = await new Promise(r => { const q = db.transaction('meta').objectStore('meta').getAll(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); });
+    lib.items.forEach(i => { if (!lib.folders.includes(i.folder)) lib.folders.push(i.folder); }); try { navigator.storage?.persist?.(); } catch (e) {} }
+  renderLibrary(); });
+
+// ---------- save the removed background as its own image ----------
+function pushPull(c0, wt0, w0, h0) {
+  const L = [{c: c0, wt: wt0, w: w0, h: h0}];
+  while (L[L.length - 1].w > 1 || L[L.length - 1].h > 1) { const P = L[L.length - 1], nw = Math.ceil(P.w / 2), nh = Math.ceil(P.h / 2), c = new Float32Array(nw * nh * 3), wt = new Float32Array(nw * nh);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { let sw = 0, r = 0, g = 0, b = 0, cnt = 0;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const px = x * 2 + dx, py = y * 2 + dy; if (px >= P.w || py >= P.h) continue; cnt++;
+        const i = py * P.w + px, q = P.wt[i]; sw += q; r += q * P.c[i*3]; g += q * P.c[i*3+1]; b += q * P.c[i*3+2]; }
+      const j = y * nw + x; if (sw > 0) { c[j*3] = r / sw; c[j*3+1] = g / sw; c[j*3+2] = b / sw; } wt[j] = sw / cnt; }
+    L.push({c, wt, w: nw, h: nh}); }
+  for (let k = L.length - 2; k >= 0; k--) { const A = L[k], B = L[k + 1];
+    for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const i = y * A.w + x, q = A.wt[i]; if (q >= 1) continue;
+      const fx = clamp((x + .5) / 2 - .5, 0, B.w - 1), fy = clamp((y + .5) / 2 - .5, 0, B.h - 1), x0 = fx | 0, y0 = fy | 0, x1 = Math.min(B.w - 1, x0 + 1), y1 = Math.min(B.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+      for (let ch = 0; ch < 3; ch++) { const v = (B.c[(y0*B.w+x0)*3+ch] * (1 - tx) + B.c[(y0*B.w+x1)*3+ch] * tx) * (1 - ty) + (B.c[(y1*B.w+x0)*3+ch] * (1 - tx) + B.c[(y1*B.w+x1)*3+ch] * tx) * ty;
+        A.c[i*3+ch] = q * A.c[i*3+ch] + (1 - q) * v; } } }
+}
+async function saveBackground() {
+  if (!need()) return; if (!libOK) { toast('Library is not available in this browser mode.'); return; }
+  const fill = $('bgPlate').value === 'fill', W = st.src.width, H = st.src.height, o = (st.orig.width === W && st.orig.height === H) ? st.orig : st.src;
+  const od = o.getContext('2d').getImageData(0, 0, W, H).data, sd = st.src.getContext('2d').getImageData(0, 0, W, H).data; let m = new Uint8Array(W * H), known = 0;
+  for (let i = 0; i < W * H; i++) m[i] = sd[i*4+3] > 40 ? 1 : 0;
+  for (let k = 0; k < 2; k++) { const b = new Uint8Array(m); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (m[i]) continue;
+    if ((x > 0 && m[i-1]) || (x < W - 1 && m[i+1]) || (y > 0 && m[i-W]) || (y < H - 1 && m[i+W])) b[i] = 1; } m = b; }
+  for (let i = 0; i < W * H; i++) if (!m[i]) known++;
+  if (known < W * H * .01 || known > W * H * .995) { toast('Cut out the subject first, then save the background.'); return; }
+  const out = mk(W, H), ox = out.getContext('2d'), id = ox.createImageData(W, H), d = id.data; let fc = null;
+  if (fill) {
+    const f = Math.ceil(Math.max(W, H) / 400), w = Math.ceil(W / f), h = Math.ceil(H / f), c = new Float32Array(w * h * 3), wt = new Float32Array(w * h);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (m[i]) continue; const j = ((y / f) | 0) * w + ((x / f) | 0);
+      c[j*3] += od[i*4]; c[j*3+1] += od[i*4+1]; c[j*3+2] += od[i*4+2]; wt[j]++; }
+    for (let j = 0; j < w * h; j++) if (wt[j]) { c[j*3] /= wt[j]; c[j*3+1] /= wt[j]; c[j*3+2] /= wt[j]; wt[j] = Math.min(1, wt[j] / (f * f)); }
+    pushPull(c, wt, w, h);
+    const sc = mk(w, h), sx = sc.getContext('2d'), sid = sx.createImageData(w, h);
+    for (let j = 0; j < w * h; j++) { sid.data[j*4] = c[j*3]; sid.data[j*4+1] = c[j*3+1]; sid.data[j*4+2] = c[j*3+2]; sid.data[j*4+3] = 255; } sx.putImageData(sid, 0, 0);
+    const up = mk(W, H), ux = up.getContext('2d', {willReadFrequently: true}); ux.imageSmoothingQuality = 'high'; ux.drawImage(sc, 0, 0, W, H); fc = ux.getImageData(0, 0, W, H).data;
+  }
+  for (let i = 0; i < W * H; i++) { if (!m[i]) { d[i*4] = od[i*4]; d[i*4+1] = od[i*4+1]; d[i*4+2] = od[i*4+2]; d[i*4+3] = 255; }
+    else if (fc) { d[i*4] = fc[i*4]; d[i*4+1] = fc[i*4+1]; d[i*4+2] = fc[i*4+2]; d[i*4+3] = 255; } }
+  ox.putImageData(id, 0, 0);
+  const blob = await new Promise(r => out.toBlob(r, fill ? 'image/jpeg' : 'image/png', .92));
+  if (await libSave(blob, st.name + '-background', 'Backgrounds')) toast('Saved to the Backgrounds folder. Open Library to find it.');
+}
+$('saveBgNow').onclick = saveBackground;
+
 // ---------- stage pointer handling ----------
 const ptrs = new Map(); let drag = null, pin = null, last = null, space = false;
 const toImg = e => { const r = stage.getBoundingClientRect(); return {x: (e.clientX - r.left - view.x) / view.z, y: (e.clientY - r.top - view.y) / view.z}; };
@@ -591,7 +962,10 @@ stage.addEventListener('pointerdown', e => {
   const t = at(); if (t === 'none' || e.button === 1 || e.button === 2 || space) { drag = {t: 'pan'}; return; }
   const p = toImg(e);
   if (t === 'wand') removeBg([{x: clamp(p.x | 0, 0, st.src.width - 1), y: clamp(p.y | 0, 0, st.src.height - 1)}]);
-  else if (t === 'erase' || t === 'restore') { mutSrc(); drag = {t: 'brush'}; last = p; dab(p); render(); }
+  else if (t === 'region' || t === 'only') regionOp(p, t === 'only');
+  else if (t === 'mkeep' || t === 'mrem') { ensureSeed(); drag = {t: 'brush'}; last = p; dab(p); ovDraw(p); }
+  else if (t === 'erase' || t === 'restore' || t === 'paint') { mutSrc(); drag = {t: 'brush'}; last = p; dab(p); render(); }
+  else if (t === 'addtext') placeText(p);
   else if (t === 'crop') {
     if (!crop) crop = {x: p.x, y: p.y, w: 0, h: 0};
     const hs = 24 / view.z, cs = [[crop.x, crop.y], [crop.x + crop.w, crop.y], [crop.x, crop.y + crop.h], [crop.x + crop.w, crop.y + crop.h]], ci = cs.findIndex(c => Math.hypot(p.x - c[0], p.y - c[1]) < hs);
@@ -604,7 +978,7 @@ stage.addEventListener('pointermove', e => {
   if (!st) return; const prev = ptrs.get(e.pointerId), cur = {x: e.clientX, y: e.clientY}; if (prev) ptrs.set(e.pointerId, cur);
   if (ptrs.size === 2 && pin) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     if (pin.d > 0 && d > 0) zoomAt(mx, my, d / pin.d); view.x += mx - pin.mx; view.y += my - pin.my; pin = {d, mx, my}; applyView(); return; }
-  const p = toImg(e), t = at(); if (!prev || !drag) { if (t === 'erase' || t === 'restore') ovDraw(p); return; }
+  const p = toImg(e), t = at(); if (!prev || !drag) { if (['erase', 'restore', 'mkeep', 'mrem', 'paint'].includes(t)) ovDraw(p); return; }
   if (drag.t === 'pan') { view.x += cur.x - prev.x; view.y += cur.y - prev.y; applyView(); }
   else if (drag.t === 'brush') { stroke(last, p); last = p; ovDraw(p); render(); }
   else if (drag.t === 'mv') { crop.x = clamp(p.x - drag.dx, 0, st.src.width - crop.w); crop.y = clamp(p.y - drag.dy, 0, st.src.height - crop.h); ovDraw(); }
@@ -625,31 +999,28 @@ function nav() {
   document.querySelectorAll('[data-lp]').forEach(p => p.hidden = p.dataset.lp !== lpKey);
   document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', b.dataset.t === rpKey));
   document.querySelectorAll('[data-rp]').forEach(p => p.hidden = p.dataset.rp !== rpKey);
-  document.querySelectorAll('#bgTools button').forEach(b => b.classList.toggle('on', b.dataset.b === bgTool));
+  document.querySelectorAll('#lp [data-b]').forEach(b => b.classList.toggle('on', b.dataset.b === bgTool));
   document.body.dataset.side = side;
   $('tbCrop').classList.toggle('on', lpKey === 'transform'); $('tbWand').classList.toggle('on', lpKey === 'mask' && bgTool === 'wand');
   $('tbBrush').classList.toggle('on', lpKey === 'mask' && bgTool !== 'wand'); $('tbText').classList.toggle('on', lpKey === 'text');
   crop = (at() === 'crop' && st) ? (crop || {x: 0, y: 0, w: st.src.width, h: st.src.height}) : null;
-  setCursor(); ovDraw(); if (lpKey === 'presets') renderPresets(); if (lpKey === 'library') renderLib(); drawCurve();
+  syncDraw(); setCursor(); ovDraw(); drawHist(); if (lpKey === 'presets') renderPresets(); if (lpKey === 'effects') renderFx(); if (lpKey === 'library') renderLibrary(); drawCurve();
 }
-function goRail(k) { rail = k; if (LEFT.includes(k)) { lpKey = k; side = 'left'; } else { rpKey = k === 'adjust' ? 'adj' : 'fx'; side = 'right'; } nav(); }
+function goRail(k) { rail = k; lpKey = k; side = 'left';
+  if (k === 'adjust' || k === 'effects') { rpKey = k === 'adjust' ? 'adj' : 'fx'; if (mobile.matches) side = 'right'; } nav(); }
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goRail(b.dataset.r); };
 $('rtabs').onclick = e => { const b = e.target.closest('button'); if (b) { rpKey = b.dataset.t; nav(); } };
 $('tbCrop').onclick = () => goRail('transform'); $('tbText').onclick = () => goRail('text');
 $('tbWand').onclick = () => { bgTool = 'wand'; goRail('mask'); }; $('tbBrush').onclick = () => { bgTool = 'erase'; goRail('mask'); };
 mobile.addEventListener('change', nav);
 function syncAll() {
-  renderLib(); btns(); syncSliders(); if (!st) { cctx.clearRect(0, 0, cv.width, cv.height); renderPresets(); return; }
-  if (at() === 'crop' && !crop) crop = {x: 0, y: 0, w: st.src.width, h: st.src.height}; renderPresets(); draw();
+  renderLib(); btns(); syncSliders(); if (!st) { cctx.clearRect(0, 0, cv.width, cv.height); renderPresets(); renderFx(); return; }
+  if (at() === 'crop' && !crop) crop = {x: 0, y: 0, w: st.src.width, h: st.src.height}; renderPresets(); renderFx(); draw();
 }
 
-// ---------- files, paste, export ----------
+// ---------- files, export ----------
 document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => $('file').click());
 $('file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
-document.addEventListener('paste', e => { const f = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile()); if (f.length) { e.preventDefault(); addFiles(f); } });
-document.querySelectorAll('[data-paste]').forEach(b => b.onclick = async () => {
-  try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(x => x.startsWith('image/')); if (t) { addFiles([new File([await it.getType(t)], 'pasted', {type: t})]); return; } }
-    toast('No image in the clipboard. Copy an image first.'); } catch (e) { toast('Clipboard blocked. Allow access, or use Ctrl+V / Add Photos.'); } });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
 addEventListener('keydown', e => {
   if (['TEXTAREA', 'INPUT', 'SELECT'].includes(e.target.tagName) && e.target.type !== 'range') return;
@@ -659,8 +1030,9 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.code === 'Space') space = false; });
 $('undo').onclick = undo; $('redo').onclick = redo;
 function doExport() {
-  compare = false; draw(); const type = $('fmt').value; let c = cv;
-  if (type === 'image/jpeg' && !st.bg) { c = mk(cv.width, cv.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0); }
+  compare = false; draw(); const type = $('fmt').value, sc = +$('expScale').value; let c = cv;
+  if (sc < 1) { c = mk(Math.round(cv.width * sc), Math.round(cv.height * sc)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, c.width, c.height); }
+  if (type === 'image/jpeg' && !st.bg) { const s0 = c; c = mk(s0.width, s0.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(s0, 0, 0); }
   c.toBlob(b => { if (!b) { toast('Export failed. Try PNG.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b);
     a.download = st.name + '-edited.' + type.split('/')[1].replace('jpeg', 'jpg'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); $('exp').hidden = true; }, type, $('q').value / 100);
 }
